@@ -1,0 +1,24 @@
+# Local backups and large binary artifacts (never commit)
+*.raw
+*.raw.gz
+*.img
+*.img.gz
+*.bin
+artifacts.tar.gz
+backup-artifacts/*
+!backup-artifacts/README.md
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
+._*
+
+# Editor and tooling files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.tmp
+*.bak

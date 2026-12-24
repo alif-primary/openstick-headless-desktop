@@ -1,0 +1,24 @@
+# Helper Scripts
+
+These are the exact scripts used to build and customize the OpenStick web desktop.
+They are provided as reference/templates — review paths and credentials before running.
+
+| Script | Install location on stick | Purpose |
+|---|---|---|
+| `add_settings_wifi_games.sh` | Run from `/tmp` via `sudo bash` | Installs `obconf`, `lxappearance`, `lxrandr`, `network-manager-gnome`, `stella`, `gnuboy-sdl`, creates the Openbox Settings pipe menu, Wi-Fi Manager and emulator launchers, ROM folders. Safe to run as root (re-execs as `user`). |
+| `wifi_manager.py` | `/usr/local/lib/wifi_manager.py` + wrapper `/usr/local/bin/wifi-manager` | yad + nmcli GUI: scans networks, joins any SSID with password, manages saved profiles, disconnect, advanced editor. |
+| `lte-manager.py` | `/usr/local/bin/lte-manager` | yad + mmcli/nmcli GUI: modem/SIM status, IMEI, APN editor, SIM PIN, connect/disconnect LTE, autoconnect toggle. |
+| `gpio_manager.py` | `/usr/local/lib/gpio_manager.py` + sudo wrapper `/usr/local/bin/gpio-manager` | libgpiod v2 + yad GUI: inspects gpiochip0/1/2, protects kernel-owned lines, reads inputs and drives free outputs. |
+| `cpu_mode.sh` | `/usr/local/bin/cpu-mode` | Toggles `performance` (998.4 MHz max stock OPP) vs `balanced` (`schedutil`). Also installed as `cpu-perf.service`. |
+| `modernize.sh` | Run from `/tmp` | Modern desktop theme: wallpaper, GTK/Breeze icons, custom Openbox theme, tint2 panel, tidy icon grid. Expects `/tmp/gpio_manager.py` and `/tmp/wallpaper_modern.png` staged first. |
+| `gen_wallpaper.py` | Optional (run on PC with Pillow) | Generates the dark aurora/grid/ribbon 1280x720 wallpaper. Edit the output path for your PC before running. |
+
+## Typical deployment pattern
+
+```bash
+# From the PC that can reach the stick over USB RNDIS
+scp scripts/<file> user@192.168.5.1:/tmp/
+ssh user@192.168.5.1 "sudo bash /tmp/add_settings_wifi_games.sh"
+```
+
+See `docs/02-memory-and-desktop.md`, `docs/03-network-apps.md`, and `docs/04-gpio-and-cpu.md` for full install and service setup instructions.

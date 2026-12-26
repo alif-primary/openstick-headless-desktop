@@ -2,6 +2,14 @@
 set -euo pipefail
 
 echo "[1/6] GPIO Manager app..."
+# Fail fast with a clear message if the staged inputs are missing
+# (set -e would otherwise abort deep inside install/cp with a bare error).
+for f in /tmp/gpio_manager.py /tmp/wallpaper_modern.png; do
+  if [ ! -f "$f" ]; then
+    echo "ERROR: $f not found - stage it in /tmp first (see scripts/README.md)." >&2
+    exit 1
+  fi
+done
 sudo install -m 0644 /tmp/gpio_manager.py /usr/local/lib/gpio_manager.py
 sudo tee /usr/local/bin/gpio-manager >/dev/null <<'EOF'
 #!/usr/bin/env bash
@@ -13,6 +21,7 @@ sudo getent group gpio >/dev/null || sudo groupadd gpio
 sudo usermod -aG gpio user 2>/dev/null || true
 sudo udevadm control --reload-rules 2>/dev/null || true
 
+mkdir -p /home/user/.local/share/applications /home/user/Desktop /home/user/Pictures
 cat > /home/user/.local/share/applications/gpio-manager.desktop <<'EOF'
 [Desktop Entry]
 Type=Application
@@ -26,7 +35,7 @@ EOF
 cp -f /home/user/.local/share/applications/gpio-manager.desktop /home/user/Desktop/gpio-manager.desktop
 chmod +x /home/user/Desktop/gpio-manager.desktop
 
-if ! grep -q 'gpio-manager' /home/user/.config/openbox/pipemenus/settings-menu.sh; then
+if [ -f /home/user/.config/openbox/pipemenus/settings-menu.sh ] && ! grep -q 'gpio-manager' /home/user/.config/openbox/pipemenus/settings-menu.sh; then
   sed -i 's|</openbox_pipe_menu>|  <item label="GPIO Manager (advanced)">\n    <action name="Execute">\n      <command>gpio-manager</command>\n    </action>\n  </item>\n</openbox_pipe_menu>|' /home/user/.config/openbox/pipemenus/settings-menu.sh
 fi
 
@@ -230,7 +239,14 @@ EOF
 
 echo "[6/6] Applying live..."
 export DISPLAY=:1
-export DBUS_SESSION_BUS_ADDRESS="$(tr '\0' '\n' < /proc/705/environ | grep '^DBUS_SESSION_BUS_ADDRESS=' | cut -d= -f2-)"
+# Resolve the session bus from the running openbox process instead of a
+# hardcoded PID (the PID changes every reboot).
+SESSION_PID="$(pgrep -u user -x openbox | head -n 1 || true)"
+if [ -n "$SESSION_PID" ] && [ -r "/proc/$SESSION_PID/environ" ]; then
+  export DBUS_SESSION_BUS_ADDRESS="$(tr '\0' '\n' < "/proc/$SESSION_PID/environ" | grep '^DBUS_SESSION_BUS_ADDRESS=' | cut -d= -f2-)"
+else
+  echo "      WARNING: could not resolve DBUS_SESSION_BUS_ADDRESS; live reconfigure may be skipped." >&2
+fi
 pkill -x tint2 2>/dev/null || true
 pkill -x pcmanfm 2>/dev/null || true
 sleep 1

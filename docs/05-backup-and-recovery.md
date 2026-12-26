@@ -328,3 +328,12 @@ df -h /
 
 Backup of the final, clean state was taken **before** any planned overclock /
 cooling experiments — see [docs/04-gpio-and-cpu.md](04-gpio-and-cpu.md) FUTURE WORK.
+
+## Actual backup taken on 2026-12-24 (before cooling / power-management / overclock work)
+
+- Full raw eMMC image: `mmcblk0-full.raw.gz` — **1,021,142,948 bytes (973.8 MiB compressed)** from `sudo dd if=/dev/mmcblk0 bs=4M status=none | gzip -1 -c`, streamed over USB RNDIS SSH.
+- SHA-256: `38837347114648478e8989b2db2225e0056e34c908f3a2dfd4a0cde6e78688cd`
+- Kernel artifacts: `artifacts.tar.gz` — **16,167,674 bytes**, 148 entries (GPT, `mmcblk0boot0/1`, `/boot`, `/proc/config.gz`, `/sys/firmware/fdt`, dpkg selections, NM profiles, systemd units, desktop configs).
+- Stored locally at `[YOUR_BACKUP_DIR]` (outside this repo — too large for GitHub).
+- Kernel at backup time: `6.6.0-msm8916 #6 SMP PREEMPT Thu May 30 14:30:02 UTC 2024 aarch64`.
+- Verify anytime with `sha256sum -c sha256.txt`.

@@ -81,9 +81,12 @@ def set_line(chip_path, offset, value):
                                                    "HIGH" if got else "LOW")
 
 def choose_line():
+    # yad 0.40 has no inline default syntax: field values come from
+    # positional args in field order (Chip list first, then offset "0").
     p = yad("--form", "--title=Select GPIO Line", "--width=380",
             "--field=Chip:CB", "gpiochip0!gpiochip1!gpiochip2",
-            "--field=Line offset::0", "--button=OK:0", "--button=Cancel:1")
+            "--field=Line offset", "--button=OK:0", "--button=Cancel:1",
+            "0")
     if p.returncode != 0:
         return None
     fields = p.stdout.strip().split("|")

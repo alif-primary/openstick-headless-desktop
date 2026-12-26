@@ -132,23 +132,37 @@ Categories=Settings;Network;
 
 It replaced `nm-applet` in the Openbox autostart (which saved ~47 MB RAM).
 
-What it does:
+It also runs `apt install -y --no-install-recommends iw` so link/regulatory
+details are available (`iw dev wlan0 link`, `iw reg get`).
 
-- Shows `wlan0` state and a scan list (`nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY
-  dev wifi list --rescan yes`): SSID, signal %, ASCII bars, security, `[ACTIVE]`.
-- **Join Network** — combo box of scanned SSIDs; if the network is secured it
-  prompts for the password (hidden entry), then runs
-  `sudo nmcli dev wifi connect <SSID> name wifi-<SSID> password ...` and sets
-  `connection.autoconnect-priority 30` on success.
-- **Saved Profiles** — combo of saved Wi-Fi profiles: **Activate**
-  (`nmcli con up`) or **Forget** (`nmcli con delete`).
-- **Disconnect** — `nmcli dev disconnect wlan0`.
-- **Refresh** — rescan and redraw (status is also written to
-  `/tmp/wifi-manager-status.txt`).
-- **Advanced Editor** — launches `nm-connection-editor` for full profile editing.
-- **Close**.
+What it shows (**Wi-Fi / `wlan0` only**):
 
-| Wi-Fi Manager | Join Wi-Fi Network dialog |
+- **Interface**: device state/connection, driver, MAC, Wi-Fi radio state,
+  regulatory domain.
+- **Active Connection**: profile, UUID, SSID, mode, band, channel, frequency,
+  rate, signal (dBm + %), security, IPv4 address/prefix, gateway, DNS,
+  autoconnect.
+- **Available Networks (scan)**: SSID, signal %, ASCII bars, security, `[ACTIVE]`.
+- **Saved Wi-Fi Profiles**: NAME, SSID, AUTO, PRIO, SECURITY, BAND / MODE.
+
+Buttons:
+
+| Button | Action |
+|---|---|
+| Join Network | combo of scanned SSIDs; hidden password entry, saves `wifi-<SSID>` profile with autoconnect priority 30, then connects |
+| Saved Profiles | activate (`nmcli con up`) or forget (`nmcli con delete`) a saved Wi-Fi profile |
+| Disconnect | `sudo nmcli dev disconnect wlan0` |
+| Radio Toggle | `sudo nmcli radio wifi on\|off` |
+| Autoconnect | flip `connection.autoconnect` on a selected saved Wi-Fi profile |
+| Priority | set `connection.autoconnect-priority` on a selected saved Wi-Fi profile |
+| Refresh | rescan and redraw (status also written to `/tmp/wifi-manager-status.txt`) |
+| Advanced Editor | launch `nm-connection-editor` |
+| Close | exit |
+
+> Yad caveat: use `--fontname=Monospace 9`, not `--font` (which opens a font
+> picker dialog). Avoid `&` in `--button=` labels.
+
+| Wi-Fi Manager (full status) | Join Wi-Fi Network dialog |
 |---|---|
 | ![Wi-Fi Manager scanning](images/verify_wifi_mgr.png) | ![Join dialog](images/verify_join_dialog.png) |
 
@@ -161,38 +175,51 @@ What it does:
 
 `scripts/lte-manager.py` is installed directly as `/usr/local/bin/lte-manager`
 (`sudo install -m 0755`). It uses **ModemManager** (`mmcli`) + **NetworkManager**
-(`nmcli`) + `yad`.
+(`nmcli`) + `yad`, and covers LTE/modem data and settings only.
 
 What it shows:
 
-- From `mmcli -m 0`: model, IMEI, state, fail reason, allowed/preferred modes.
-- From `mmcli -m 0 --sim=0` (if present): SIM identifier, IMSI, ICCID, operator,
-  SIM state, PIN state, EID.
-- From `nmcli -g <prop> con show lte`: profile, state, `gsm.apn`,
-  `connection.autoconnect`, `gsm.username`.
-- `mmcli -m 0 --signal-get` when available.
-
-Buttons:
+- **Modem**: manufacturer, model, firmware revision, H/W revision, equipment ID
+  (IMEI), state, failed reason, allowed/preferred/current mode, primary port,
+  operator name/code, registration state (`mmcli -m 0`).
+- **SIM**: SIM identifier, IMSI, ICCID, operator, SIM state, PIN state, EID
+  (`mmcli -m 0 --sim=0`, or "No SIM detected / SIM not ready").
+- **Signal**: full `mmcli -m 0 --signal-get` (RSSI, RSRQ, RSRP, SINR).
+- **NetworkManager profile `lte`**: connection, UUID, state, device, APN,
+  username, auth, IP type, autoconnect. No other profiles are touched.
 
 | Button | Action |
-|--------|--------|
-| Connect LTE | `sudo nmcli con up lte` |
-| Disconnect LTE | `sudo nmcli con down lte` |
-| Set APN | prompts and runs `sudo nmcli con modify lte gsm.apn <apn>` |
-| Autoconnect | toggles `connection.autoconnect` on `lte` |
+|---|---|
+| Connect / Disconnect | `sudo nmcli con up\|down lte` |
+| Set APN | yad form for APN, username, auth (`none`/`pap`/`chap`), applied to `lte` |
+| Auto APN | detects MCC/MNC from SIM IMSI or operator code, looks up `/usr/share/mobile-broadband-provider-info/serviceproviders.xml` (811 entries, all countries) with a Bangladesh MCC 470 fallback table, and offers a **Show all available networks** option that runs `mmcli -m 0 --3gpp-scan` and lists every discovered operator with MCC/MNC, status and matched APN; apply to `lte` with optional connect |
+| Autoconn | toggle `connection.autoconnect` on `lte` |
 | SIM PIN | `sudo mmcli -m 0 --sim=0 --pin=<pin>` (blank input sends `--pin=0` to clear) |
+| Mode | set allowed modes (`4g`, `3g`, `3g,4g`) via `sudo mmcli -m 0 --set-allowed-modes=...` |
+| USSD | generic "Send USSD" button: yad code entry, checks SIM/network registration (`ussd_precheck`), sends `sudo mmcli -m 0 --command=AT+CUSD=1,"<code>"`, shows response in a separate dialog; no preset codes, never sends `AT+CUSD=2` |
 | Refresh / Close | redraw / exit |
+
+Bangladesh fallback APNs (MCC 470, from `mobile-broadband-provider-info`):
+
+| MNC | Operator | Internet APN |
+|---|---|---|
+| 01 | Grameenphone | `gpinternet` |
+| 02 | Robi (AKTel) | `internet` |
+| 03 | Banglalink | `blweb` |
+| 04 | Teletalk | `wap` |
+| 07 | Airtel (Warid) | `internet` |
 
 State on this device (no SIM inserted):
 
-- `gsm.auto-config=no` on the `lte` profile → **the APN must be set manually**
-  (Set APN button) before connecting with a real SIM.
-- Modem state is `failed`, fail reason `sim-missing`, IMEI is visible
+- `gsm.auto-config=no` on the `lte` profile; `Auto APN` can still show the
+  Bangladesh table for manual selection, but operator detection and
+  `--3gpp-scan` require a SIM (currently `modem not enabled yet`).
+- Modem state is `failed`, fail reason `sim-missing`; IMEI is visible
   (`[REDACTED_IMEI]`), SIM section says "No SIM detected / SIM not ready".
-- **End-to-end LTE data has not been tested** because no SIM was inserted.
-  The UI and commands are exercised (dialog opens, fields read, no crashes),
-  but a real connect with a carrier SIM remains unverified.
+- **End-to-end LTE data, USSD response and Auto APN detection remain unverified**
+  until a real SIM is inserted. UI and graceful error paths were tested.
 
+![LTE / SIM Manager with Auto APN](images/verify_lte_manager_full.png)
 ![LTE / SIM Manager with no SIM inserted](images/verify_lte3.png)
 
 Desktop launcher `lte-manager.desktop`: `Exec=lte-manager`,
@@ -482,3 +509,44 @@ linked here). They were downloaded from the projects' GitHub zips.
   `DISPLAY=:1 XAUTHORITY=/home/user/.Xauthority SDL_AUDIODRIVER=dummy stella /home/user/ROMs/atari2600/halo2600.bin`
 
 Next: [docs/04-gpio-and-cpu.md](04-gpio-and-cpu.md).
+
+## 10. File Drop (move files between stick, computer, and phone)
+
+`scripts/filedrop.py` is a lightweight stdlib-only web app (no extra packages)
+for moving music, videos, and text files between the OpenStick, a PC, and a
+phone over USB RNDIS (`192.168.5.1`) or Wi-Fi LAN.
+
+- **Service**: `openstick-filedrop.service` (user `user`, port `8088`)
+- **Transfer folder**: `/home/user/Transfer` (created automatically)
+- **Auth**: token read from `/etc/openstick-filedrop.env` (`FILEDROP_TOKEN`).
+  Open `http://192.168.5.1:8088/?token=<token>` or log in on the page. The token
+  is not printed in the UI and not hardcoded in the script.
+- **Limits**: default 200 MB per upload (`FILEDROP_MAX_MB`).
+
+Install:
+
+```bash
+sudo install -m 0755 scripts/filedrop.py /usr/local/lib/filedrop.py
+mkdir -p /home/user/Transfer
+sudo tee /etc/openstick-filedrop.env >/dev/null <<'EOF'
+FILEDROP_TOKEN=CHANGE-ME
+FILEDROP_DIR=/home/user/Transfer
+FILEDROP_PORT=8088
+FILEDROP_MAX_MB=200
+EOF
+sudo chmod 600 /etc/openstick-filedrop.env
+sudo cp /path/to/openstick-filedrop.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now openstick-filedrop.service
+```
+
+Use:
+- **Phone/PC browser**: open `http://192.168.5.1:8088/?token=...` to upload,
+  download, or save a quick `.txt` note.
+- **Desktop**: File Drop launcher in the Internet menu / desktop icon opens the
+  local page.
+- **Direct copy**: you can also `scp` into `/home/user/Transfer` or copy over
+  USB storage.
+
+Security notes: filenames are sanitized (basename-only), writes stay inside the
+transfer directory, and the service runs as `user` with `NoNewPrivileges=true`.

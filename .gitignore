@@ -17,6 +17,8 @@ desktop.ini
 # Editor and tooling files
 .vscode/
 .idea/
+__pycache__/
+*.pyc
 *.swp
 *.swo
 *~

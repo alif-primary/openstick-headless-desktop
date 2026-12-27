@@ -268,6 +268,19 @@
       }
     }
   },
+  "gps": {
+    "enabled": false,
+    "capabilities": "gps-raw, gps-nmea, agps-msa, agps-msb",
+    "fix": {
+      "latitude": 23.8103,
+      "longitude": 90.4125,
+      "altitude": 12.5,
+      "speed": 0.0,
+      "heading": 180.0,
+      "time": "2026-12-27 10:15:00",
+      "satellites": 7
+    }
+  },
   "display": {
     "orientation": "normal"
   }

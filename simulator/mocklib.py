@@ -21,7 +21,7 @@ SIM_DIR = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.path.join(SIM_DIR, "state.json")
 DEFAULT_STATE = os.path.join(SIM_DIR, "state.default.json")
 LOCK_FILE = os.path.join(SIM_DIR, ".state.lock")
-REQUIRED_SECTIONS = ("nm", "lte", "bt", "gpio")
+REQUIRED_SECTIONS = ("nm", "lte", "bt", "gpio", "gps")
 
 SECRET_FIELDS = {"802-11-wireless-security.psk", "gsm.password"}
 
@@ -811,6 +811,11 @@ def _mm_modem_dump(state):
     if present:
         lines.append("  -------------------------")
         lines.append("  SIM      |                   dbus path: %s" % MM_SIM_PATH)
+    gps = state.get("gps", {})
+    caps = gps.get("capabilities", "gps-raw, gps-nmea, agps-msa, agps-msb")
+    lines.append("  -------------------------")
+    lines.append("  Location | %26s: %s" % ("capabilities", caps))
+    lines.append(_mm_kv("enabled", "gps-nmea" if gps.get("enabled") else "(none)"))
     return "\n".join(lines)
 
 
@@ -853,6 +858,41 @@ def _mm_scan_dump(state):
     return "\n".join(lines)
 
 
+_FIX_KEYS = (("latitude", "lat"), ("longitude", "lon", "lng"),
+             ("altitude", "alt"), ("speed",), ("heading", "course"),
+             ("time", "timestamp"), ("satellites", "sats"))
+
+
+def _fix_value(fix, names):
+    for name in names:
+        val = fix.get(name)
+        if val is not None and val != "":
+            return val
+    return None
+
+
+def _mm_location_dump(state):
+    gps = state.get("gps", {})
+    fix = gps.get("fix") or {}
+    lines = ["  -------------------------"]
+    lines.append("  Modem location | 3GPP location: (none)")
+    if not fix:
+        lines.append("                 | GPS location: (none)")
+        return "\n".join(lines)
+    lines.append("                 | GPS location: ")
+    lines.append("                 |      NMEA traces: (none)")
+    lines.append("                 |      Raw: (none)")
+    lines.append("                 |      Additional: ")
+    pairs = []
+    for names in _FIX_KEYS:
+        val = _fix_value(fix, names)
+        if val is not None:
+            pairs.append("(%s, '%s')" % (names[0], val))
+    if pairs:
+        lines.append("                 |          gps: [%s]" % ", ".join(pairs))
+    return "\n".join(lines)
+
+
 def _mm_command_dump(command):
     m = re.search(r'AT\+CUSD=1,"([^"]*)"', command or "")
     code = m.group(1) if m else ""
@@ -881,6 +921,9 @@ def _mmcli(args):
     command = None
     scan = False
     signal_get = False
+    location_get = False
+    loc_enable = False
+    loc_disable = False
     i = 0
     while i < len(args):
         a = args[i]
@@ -917,6 +960,19 @@ def _mmcli(args):
         elif a == "--signal-get":
             signal_get = True
             i += 1
+        elif a == "--location-get":
+            location_get = True
+            i += 1
+        elif a in ("--location-enable-gps", "--location-enable-gps-raw",
+                   "--location-enable-gps-nmea", "--location-enable-gps-agps",
+                   "--location-enable-3gpp"):
+            loc_enable = True
+            i += 1
+        elif a in ("--location-disable-gps", "--location-disable-gps-raw",
+                   "--location-disable-gps-nmea", "--location-disable-gps-agps",
+                   "--location-disable-3gpp"):
+            loc_disable = True
+            i += 1
         else:
             i += 1
     if modem not in (None, "0"):
@@ -925,6 +981,20 @@ def _mmcli(args):
     lte = state.setdefault("lte", {})
     sim_state = lte.setdefault("sim", {})
     present = bool(sim_state.get("present"))
+    gps = state.setdefault("gps", {})
+
+    if loc_enable or loc_disable:
+        gps["enabled"] = bool(loc_enable)
+        save_state(state)
+        _out("successfully %s location in '%s'"
+             % ("enabled" if loc_enable else "disabled", MM_MODEM_PATH))
+        return 0
+
+    if location_get:
+        if not gps.get("enabled"):
+            return _err("error: couldn't get location info: Location unavailable", 1)
+        _out(_mm_location_dump(state))
+        return 0
 
     if sim is not None:
         if not present or sim != "0":

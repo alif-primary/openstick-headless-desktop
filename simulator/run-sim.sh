@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: run-sim.sh [--reset] wifi|lte|bt|gpio [args...]
+# usage: run-sim.sh [--reset] wifi|lte|bt|gpio|gps [args...]
 #
 # Runs the OpenStick yad GUI scripts against the hardware simulator in this
 # directory instead of real hardware. --reset restores state.json from
@@ -34,16 +34,17 @@ case "$TARGET" in
   lte)  SCRIPT="lte-manager.py" ;;
   bt)   SCRIPT="bt_manager.py" ;;
   gpio) SCRIPT="gpio_manager.py" ;;
+  gps)  SCRIPT="gps_manager.py" ;;
   "")
     if [ "$RESET" = 1 ]; then
       SCRIPT=""
     else
-      echo "usage: run-sim.sh [--reset] wifi|lte|bt|gpio [args...]" >&2
+      echo "usage: run-sim.sh [--reset] wifi|lte|bt|gpio|gps [args...]" >&2
       exit 2
     fi
     ;;
   *)
-    echo "usage: run-sim.sh [--reset] wifi|lte|bt|gpio [args...]" >&2
+    echo "usage: run-sim.sh [--reset] wifi|lte|bt|gpio|gps [args...]" >&2
     exit 2
     ;;
 esac

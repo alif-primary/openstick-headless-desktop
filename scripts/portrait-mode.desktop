@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Portrait Mode
+Comment=Toggle screen orientation (landscape 1280x720 / portrait 720x1280)
+Exec=portrait-mode
+Icon=object-rotate-right
+Terminal=true
+Categories=Settings;Display;

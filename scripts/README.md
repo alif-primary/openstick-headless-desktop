@@ -15,6 +15,7 @@ They are provided as reference/templates — review paths and credentials before
 | `cpu_mode.sh` | `/usr/local/bin/cpu-mode` | Toggles `performance` (998.4 MHz max stock OPP) vs `balanced` (`schedutil`). Also installed as `cpu-perf.service`. |
 | `modernize.sh` | Run from `/tmp` | Modern desktop theme: wallpaper, GTK/Breeze icons, custom Openbox theme, tint2 panel, tidy icon grid. Expects `/tmp/gpio_manager.py` and `/tmp/wallpaper_modern.png` staged first. |
 | `gen_wallpaper.py` | Optional (run on PC with Pillow) | Generates the dark aurora/grid/ribbon 1280x720 wallpaper. Edit the output path for your PC before running. |
+| `portrait_mode.sh` | `/usr/local/bin/portrait-mode` | Toggles the desktop between landscape (1280x720) and portrait (720x1280) with `xrandr` on the TigerVNC display `:1`; re-queries to verify each change. When the X server rejects `--rotate`, falls back to a mode-set in either direction (720x1280 for portrait, 1280x720 for landscape). Installed by `install_portrait_mode.sh` (adds launcher + Openbox root-menu item). |
 
 ## Typical deployment pattern
 

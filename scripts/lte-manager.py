@@ -4,7 +4,7 @@ import os, re, subprocess, sys, tempfile, xml.etree.ElementTree as ET
 
 os.environ.setdefault("DISPLAY", ":1")
 
-MBPI_XML = "/usr/share/mobile-broadband-provider-info/serviceproviders.xml"
+MBPI_XML = os.environ.get("OPENSTICK_MBPI_XML", "/usr/share/mobile-broadband-provider-info/serviceproviders.xml")
 BD_APN_FALLBACK = [
     ("47001", "Grameenphone", "gpinternet"),
     ("47002", "Robi", "internet"),

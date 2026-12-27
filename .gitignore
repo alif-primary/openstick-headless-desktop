@@ -24,3 +24,10 @@ __pycache__/
 *~
 *.tmp
 *.bak
+
+# Simulator live state (regenerate with run-sim.sh --reset)
+simulator/state.json
+simulator/state.json.corrupt-*
+simulator/.state.lock
+simulator/.state.*.tmp
+simulator/.state.reset.*

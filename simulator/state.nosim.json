@@ -1,0 +1,269 @@
+{
+  "nm": {
+    "wifi_radio": true,
+    "wlan0": {
+      "driver": "wcn36xx",
+      "hwaddr": "00:1a:7d:da:71:13"
+    },
+    "ip4": {
+      "address": "192.168.1.50/24",
+      "gateway": "192.168.1.1",
+      "dns": [
+        "192.168.1.1",
+        "8.8.8.8"
+      ]
+    },
+    "active": {
+      "wlan0": "wifi-Test"
+    },
+    "connections": {
+      "wifi-Test": {
+        "type": "802-11-wireless",
+        "uuid": "6f1c2a8e-1b2c-4d5e-9f00-111111111111",
+        "connection.autoconnect": "yes",
+        "connection.autoconnect-priority": "30",
+        "802-11-wireless.ssid": "TestNet",
+        "802-11-wireless.band": "bg",
+        "802-11-wireless.mode": "infrastructure",
+        "802-11-wireless.channel": "6",
+        "802-11-wireless.ifname": "wlan0",
+        "802-11-wireless-security.key-mgmt": "wpa-psk",
+        "802-11-wireless-security.psk": "testpass123",
+        "802-11-wireless.regulatory-domain": "BD"
+      },
+      "wifi-Other": {
+        "type": "802-11-wireless",
+        "uuid": "6f1c2a8e-1b2c-4d5e-9f00-222222222222",
+        "connection.autoconnect": "yes",
+        "connection.autoconnect-priority": "0",
+        "802-11-wireless.ssid": "OtherNet",
+        "802-11-wireless.band": "bg",
+        "802-11-wireless.mode": "infrastructure",
+        "802-11-wireless.channel": "11",
+        "802-11-wireless.ifname": "wlan0",
+        "802-11-wireless-security.key-mgmt": "wpa-psk",
+        "802-11-wireless-security.psk": "otherpass456",
+        "802-11-wireless.regulatory-domain": "BD"
+      },
+      "lte": {
+        "type": "gsm",
+        "uuid": "6f1c2a8e-1b2c-4d5e-9f00-333333333333",
+        "connection.autoconnect": "yes",
+        "connection.autoconnect-priority": "0",
+        "gsm.apn": "gpinternet",
+        "gsm.username": "",
+        "gsm.password": "",
+        "gsm.auth": "none",
+        "gsm.ip-type": "ipv4",
+        "connection.interface-name": "wwan0"
+      }
+    },
+    "aps": [
+      {
+        "ssid": "TestNet",
+        "bssid": "02:11:22:33:44:55",
+        "signal": 82,
+        "security": "WPA2",
+        "chan": "6",
+        "freq": "2437",
+        "rate": "72.2 MBit/s"
+      },
+      {
+        "ssid": "OtherNet",
+        "bssid": "02:11:22:33:44:66",
+        "signal": 64,
+        "security": "WPA1 WPA2",
+        "chan": "11",
+        "freq": "2462",
+        "rate": "65 MBit/s"
+      },
+      {
+        "ssid": "OpenCafe",
+        "bssid": "02:11:22:33:44:77",
+        "signal": 47,
+        "security": "",
+        "chan": "1",
+        "freq": "2412",
+        "rate": "54 MBit/s"
+      }
+    ]
+  },
+  "iw": {
+    "country": "BD"
+  },
+  "lte": {
+    "modem": {
+      "manufacturer": "Quectel",
+      "model": "EC25-E",
+      "firmware revision": "EC25EFAR06A08M4G",
+      "h/w revision": "MPSS.TR.1.0",
+      "equipment id": "866425061234567",
+      "primary port": "ttyUSB2 (at)"
+    },
+    "state": "failed",
+    "failed_reason": "sim-missing",
+    "registration": "home",
+    "allowed": "3g|4g",
+    "preferred": "4g",
+    "sim": {
+      "present": false,
+      "sim identifier": "8988033012345678901",
+      "imsi": "470011234567890",
+      "iccid": "8988033012345678901",
+      "operator name": "Grameenphone",
+      "operator id": "47001",
+      "sim state": "absent",
+      "pin state": "unknown",
+      "eid": "89033023420000000000000000000000",
+      "pin": "1234",
+      "pin_submitted": ""
+    },
+    "signal": null,
+    "scan": [
+      {
+        "code": "47001",
+        "name": "Grameenphone",
+        "status": "current"
+      },
+      {
+        "code": "47002",
+        "name": "Robi",
+        "status": "available"
+      },
+      {
+        "code": "47003",
+        "name": "Banglalink",
+        "status": "available"
+      },
+      {
+        "code": "47004",
+        "name": "Teletalk",
+        "status": "available"
+      },
+      {
+        "code": "47007",
+        "name": "Airtel",
+        "status": "available"
+      },
+      {
+        "code": "310410",
+        "name": "AT&T",
+        "status": "available"
+      }
+    ]
+  },
+  "bt": {
+    "controller": {
+      "address": "11:22:33:44:55:66",
+      "name": "openstick",
+      "alias": "openstick",
+      "class": "0x00000000",
+      "powered": true,
+      "discoverable": "no",
+      "discoverable_timeout": 180,
+      "pairable": "yes",
+      "pairable_timeout": 0,
+      "modalias": "usb:v1D6Bp0246d0542"
+    },
+    "devices": {
+      "11:22:33:44:55:66": {
+        "name": "WH-1000XM3",
+        "alias": "WH-1000XM3",
+        "class": "0x00240418",
+        "icon": "audio-headphones",
+        "paired": true,
+        "trusted": true,
+        "blocked": false,
+        "connected": true,
+        "rssi": "-45",
+        "uuids": [
+          "0000110b-0000-1000-8000-00805f9b34fb",
+          "0000110c-0000-1000-8000-00805f9b34fb",
+          "0000110e-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "A4:C1:38:12:34:56": {
+        "name": "JBL Flip 5",
+        "alias": "JBL Flip 5",
+        "class": "0x00240414",
+        "icon": "audio-speakers",
+        "paired": true,
+        "trusted": true,
+        "blocked": false,
+        "connected": false,
+        "rssi": "-62",
+        "uuids": [
+          "0000110b-0000-1000-8000-00805f9b34fb",
+          "0000110c-0000-1000-8000-00805f9b34fb"
+        ]
+      }
+    },
+    "scan": [
+      {
+        "mac": "C0:11:22:33:44:55",
+        "name": "SoundCore Mini"
+      },
+      {
+        "mac": "5C:F3:70:11:22:33",
+        "name": "Mi Band 6"
+      }
+    ]
+  },
+  "services": {
+    "bluetooth": "active",
+    "bluealsa": "active",
+    "bluealsa-aplay": "active",
+    "openstick-bt-setup": "active",
+    "openstick-bt-agent": "active"
+  },
+  "gpio": {
+    "chips": {
+      "/dev/gpiochip0": {
+        "name": "gpiochip0",
+        "label": "msm8916-pinctrl",
+        "num_lines": 32,
+        "used": {
+          "2": "kernel"
+        },
+        "values": {
+          "0": 0,
+          "1": 0,
+          "3": 0,
+          "4": 0,
+          "5": 1
+        },
+        "biases": {
+          "0": "pull-up"
+        }
+      },
+      "/dev/gpiochip1": {
+        "name": "gpiochip1",
+        "label": "1c20000.pinctrl",
+        "num_lines": 32,
+        "used": {
+          "6": "mmc0",
+          "7": "blsp1_uart2"
+        },
+        "values": {
+          "0": 1
+        },
+        "biases": {}
+      },
+      "/dev/gpiochip2": {
+        "name": "gpiochip2",
+        "label": "pm8916-gpio",
+        "num_lines": 8,
+        "used": {
+          "1": "kernel"
+        },
+        "values": {},
+        "biases": {
+          "3": "pull-down"
+        }
+      }
+    }
+  },
+  "display": {
+    "orientation": "normal"
+  }
+}

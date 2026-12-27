@@ -97,8 +97,7 @@ the `Tone` button. `bluealsa-aplay -L` / `-l` must be run as root (or group
 
 - Verified: services active, `hci0` up, `Pairable: yes`, `Discoverable: yes`
   when requested, GUI compiled (`py_compile`), launched on `:1`, all status
-  sections and 11 buttons rendered correctly (see `docs/images/verify_bt_manager.png`
-  and desktop integration in `verify_desktop_bt_icon.png`),
+  sections and 11 buttons rendered correctly (see `docs/images/verify_bt_manager.png`),
   `aplay` installed, status_text() smoke test clean.
 - Not yet verified end-to-end: actual phone/headset pairing and A2DP playback
   need a real remote device to accept Just Works pairing.

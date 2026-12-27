@@ -1,0 +1,5 @@
+# Line endings: keep shell/Python/shim files LF even on a Windows checkout
+# (the simulator shims need #!/usr/bin/env python3 and run-sim.sh needs bash).
+*.sh text eol=lf
+simulator/bin/* text eol=lf
+*.py text eol=lf

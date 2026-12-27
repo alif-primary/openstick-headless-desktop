@@ -199,6 +199,71 @@ VNC password: **`[YOUR_VNC_PASSWORD]`**.
 
 > LAN only — see the safety warnings in the [README](../README.md).
 
+### 4.5 Portrait-mode toggle (`portrait-mode`)
+
+`scripts/portrait_mode.sh` toggles the desktop between the default landscape
+mode (1280x720) and portrait (720x1280) at runtime with `xrandr` on display
+`:1`; it does not change the VNC server geometry. `scripts/install_portrait_mode.sh`
+installs it as `/usr/local/bin/portrait-mode` (0755) and adds a **Portrait Mode**
+desktop launcher (`portrait-mode.desktop` in `~/.local/share/applications` and
+`~/Desktop`) plus one **Portrait Mode** item in the Openbox root right-click
+menu (`menu.xml`). The installer is idempotent (run as `user`, like
+`add_settings_wifi_games.sh`; it uses `sudo` only for `/usr/local/bin`):
+
+```bash
+# from the staged scripts/ directory (portrait_mode.sh and portrait-mode.desktop alongside)
+bash scripts/install_portrait_mode.sh
+```
+
+Usage:
+
+```bash
+portrait-mode            # toggle current orientation
+portrait-mode status     # print output, orientation and resolution
+portrait-mode portrait   # rotate to portrait (720x1280)
+portrait-mode landscape  # rotate back to landscape (1280x720)
+```
+
+Exit codes: `0` success, `1` failure (no X display, no `xrandr`, or the X server
+rejected the change), `2` usage.
+
+How it works:
+
+- Auto-detects the display (`${DISPLAY:-:1}`), `XAUTHORITY` (`$HOME/.Xauthority`
+  when present) and the first `connected` output from `xrandr --query` (on this
+  stick, `VNC-0`). Orientation is derived from the effective dimensions
+  (`720x1280` → portrait, `1280x720` → landscape); the rotation word
+  (`normal` / `left` / `right` / `inverted`) is only a label.
+- Portrait is applied with `xrandr --output "$OUT" --rotate left` (1280x720 →
+  720x1280); landscape with `--rotate normal`. Explicit requests apply whenever
+  the rotation differs from the target, so a 1280x720 display rotated
+  `inverted`/`right` is normalised, and a 720x1280 mode-set state (shown with
+  rotation `normal`) is still portrait. If the X server rejects `--rotate`, it
+  falls back to `--mode 1280x720` + the target rotation, then to a mode-set of
+  the target size (`720x1280` for portrait, `1280x720` for landscape via
+  `--newmode` + `--addmode` + `--mode`, rotation reset to `normal`).
+- After every change it re-runs `xrandr --query` and verifies the effective
+  state (dimensions, plus rotation for rotate/mode+rotate attempts); success is
+  reported only when the re-query matches. Otherwise it exits non-zero — either
+  "the X server accepted the request but the state did not change", a "could
+  not be re-queried" error if the verification query itself failed, or, if the
+  server rejected everything, a message naming a VNC restart with
+  `-geometry 720x1280` as the last resort. A per-user `flock` lock
+  (`/tmp/portrait-mode-<user>.lock`) serializes concurrent invocations.
+- After a verified change it restarts `tint2` only if it is running (waits up
+  to ~1s for the old instance to exit and skips the launch if it survives),
+  because the panel does not always follow RandR events (best-effort, ignored).
+
+Known limitations:
+
+- Wallpapers are generated at 1280x720 (`scripts/gen_wallpaper.py`) and stay
+  landscape; in portrait the background is stretched/mis-cropped rather than
+  re-rendered for 720x1280.
+- Rotation does not persist across a VNC server restart: the service's
+  `-geometry 1280x720` brings the display back at 1280x720.
+- Syntax-checked and tested against a mock `xrandr` only — **untested on the
+  device** until the stick is back online.
+
 ---
 
 ## 5. Openbox autostart, right-click menu and LEDs submenu
@@ -233,6 +298,7 @@ The desktop right-click menu (`~/.config/openbox/menu.xml`, final state) contain
 - Reboot (`pkexec reboot`) / Power Off (`pkexec poweroff`)
 - LTE / SIM Settings (`lte-manager`)
 - **Settings** submenu (pipe menu `~/.config/openbox/pipemenus/settings-menu.sh`)
+- Portrait Mode (`portrait-mode`) — toggle landscape 1280x720 / portrait 720x1280
 
 `settings-menu.sh` outputs an `<openbox_pipe_menu>` with: Openbox Configuration
 Manager (`obconf`), Customize Look and Feel (`lxappearance`), Display / Screen
@@ -310,8 +376,9 @@ Icon positions (x = 24 + 128*col, y = 18 + 96*row):
 | dillo.desktop | gnuboy.desktop | ledtest.desktop |
 | files.desktop | editor.desktop | terminal.desktop |
 
-The 15 desktop launchers live in `/home/user/.local/share/applications/` and are
-copied to `/home/user/Desktop/` and `chmod +x`.
+The 16 desktop launchers (the 15 below plus `portrait-mode.desktop` from
+`install_portrait_mode.sh`) live in `/home/user/.local/share/applications/` and
+are copied to `/home/user/Desktop/` and `chmod +x`.
 
 ### 6.2 tint2 panel
 

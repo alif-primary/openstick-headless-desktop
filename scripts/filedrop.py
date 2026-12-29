@@ -11,34 +11,47 @@ MAX_BYTES = MAX_MB * 1024 * 1024
 TOKEN = os.environ.get("FILEDROP_TOKEN")
 os.makedirs(DEFAULT_DIR, exist_ok=True)
 
-def is_auth(h):
-    if not TOKEN:
-        return True
+def get_token(h):
     tok = None
-    if "?" in h.path:
-        for p in h.path.split("?",1)[1].split("&"):
-            if p.startswith("token="):
-                tok = p[6:]
-                break
+    q = h.path.split("?", 1)[1] if "?" in h.path else ""
+    for p in q.split("&"):
+        if not p:
+            continue
+        if p.startswith("token="):
+            tok = urllib.parse.unquote(p[6:])
+            break
     if not tok:
-        auth = h.headers.get("Authorization","")
+        auth = h.headers.get("Authorization", "")
         if auth.startswith("Bearer "):
             tok = auth[7:]
     if not tok:
-        ck = h.headers.get("Cookie","")
-        if "token=" in ck:
-            for p in ck.split(";"):
-                p=p.strip()
-                if p.startswith("token="):
-                    tok = p[6:]
-                    break
+        ck = h.headers.get("Cookie", "")
+        for p in ck.split(";"):
+            p = p.strip()
+            if p.startswith("token="):
+                tok = urllib.parse.unquote(p[6:])
+                break
+    return tok
+
+def token_from_query(h):
+    q = h.path.split("?", 1)[1] if "?" in h.path else ""
+    for p in q.split("&"):
+        if p.startswith("token="):
+            return urllib.parse.unquote(p[6:])
+    return None
+
+def is_auth(h):
+    if not TOKEN:
+        return True
+    tok = get_token(h)
     if tok and hmac.compare_digest(tok, TOKEN):
+        h.authed_token = tok
         return True
     if h.command == "GET":
         b = ("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'/>"
              "<title>File Drop - Auth</title></head><body>"
              "<h2>Authentication required</h2>"
-             "<form method='post'>Token: <input name='token' type='password' required>"
+             "<form method='get' action='/'>Token: <input name='token' type='password' required>"
              "<button type='submit'>Unlock</button></form></body></html>").encode("utf-8")
         h.send_response(200)
         h.send_header("Content-Type","text/html; charset=utf-8")
@@ -87,13 +100,14 @@ def index_html():
     rows = []
     for fn, sz, mt in list_files():
         t = datetime.datetime.fromtimestamp(mt).strftime("%Y-%m-%d %H:%M")
+        qfn = urllib.parse.quote(fn, safe="")
         rows.append(
             "<div class='file'><b>%s</b> <span class='meta'>(%s, %s)</span> "
             "<a href='/download/%s'>download</a> "
             "<form method='post' action='/delete/%s' style='display:inline;' "
             "onsubmit=\"return confirm('Delete %s?')\">"
             "<button type='submit' class='del'>delete</button></form></div>"
-            % (esc(fn), human_size(sz), t, esc(fn), esc(fn), esc(fn)))
+            % (esc(fn), human_size(sz), t, qfn, qfn, esc(fn)))
     fl = "\n".join(rows) if rows else "<p class='hint'>(no files yet)</p>"
     auth = ("<p class='hint'>Auth token <b>set</b> - add ?token=YOURKEY</p>"
             if TOKEN else "<p class='hint'>No token set (public on this LAN).</p>")
@@ -153,6 +167,18 @@ class FileDropHandler(BaseHTTPRequestHandler):
             return
         if not is_auth(self):
             return
+        # If the user just logged in via ?token=..., set a cookie and redirect
+        # to the same path without the token so the URL is clean and subsequent
+        # requests (download/delete/upload) stay authenticated.
+        q_tok = token_from_query(self)
+        if TOKEN and q_tok and hmac.compare_digest(q_tok, TOKEN):
+            clean = self.path.split("?", 1)[0] or "/"
+            self.send_response(302)
+            self.send_header("Location", clean)
+            self.send_header("Set-Cookie", "token=%s; Path=/; HttpOnly; SameSite=Lax" % urllib.parse.quote(q_tok, safe=""))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         # Strip the query string (?token=...) so auth URLs still route.
         path = self.path.split("?", 1)[0]
         if path == "/":
@@ -160,7 +186,7 @@ class FileDropHandler(BaseHTTPRequestHandler):
             return
         m = re.match(r"/download/(.+)$", path)
         if m:
-            name = sanitize_fn(m.group(1))
+            name = sanitize_fn(urllib.parse.unquote(m.group(1)))
             if not name:
                 self._send(404,"text/plain",b"Not found")
                 return
@@ -172,7 +198,7 @@ class FileDropHandler(BaseHTTPRequestHandler):
                 data = f.read()
             self.send_response(200)
             self.send_header("Content-Type", get_mime(name))
-            self.send_header("Content-Disposition","attachment; filename*=UTF-8''%s" % esc(name))
+            self.send_header("Content-Disposition", "attachment; filename*=UTF-8''%s" % urllib.parse.quote(name, safe=""))
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -260,7 +286,7 @@ class FileDropHandler(BaseHTTPRequestHandler):
             return
         self._send(200,"text/html; charset=utf-8", result_html(fname,"none").encode("utf-8"))
     def _do_del(self, raw_name):
-        name = sanitize_fn(raw_name)
+        name = sanitize_fn(urllib.parse.unquote(raw_name))
         fp = os.path.join(DEFAULT_DIR, name) if name else None
         if not fp or not os.path.isfile(fp):
             self._send(404,"text/plain",b"Not found")

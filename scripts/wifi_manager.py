@@ -69,7 +69,8 @@ def yad(*args, timeout=180):
         return subprocess.CompletedProcess(args, 1, stdout="", stderr=str(e))
 
 def message(msg, title="Wi-Fi Manager"):
-    yad("--info", "--title=" + title, "--width=450", "--text=" + msg, "--button=OK:0")
+    yad("--info", "--title=" + title, "--no-markup", "--width=450", "--text=" + msg,
+        "--button=OK:0")
 
 def _nm_split(line):
     """Split an nmcli terse (-t) line on unescaped ':' separators."""
@@ -433,6 +434,7 @@ def join(nets):
         message("No networks available. Try Refresh."); return
     combo = "!".join(s for s, _ in nets)
     p = yad("--form", "--title=Join Wi-Fi Network", "--width=420",
+            "--always-print-result",
             "--field=Network:CB", combo, "--button=Join:0", "--button=Cancel:1")
     if p.returncode != 0: return
     ssid = p.stdout.strip().split("|")[0].strip()
@@ -474,9 +476,9 @@ def join(nets):
     password = ""
     secured = bool(sec and sec != "--")
     if secured:
-        q = yad("--entry", "--title=Wi-Fi Password",
+        q = yad("--entry", "--title=Wi-Fi Password", "--no-markup",
                 "--text=Password for '%s':" % ssid, "--entry-label=Password",
-                "--hide-input", "--button=Join:0", "--button=Cancel:1")
+                "--hide-text", "--button=Join:0", "--button=Cancel:1")
         if q.returncode != 0: return
         password = q.stdout.rstrip("\n")
         if not password:
@@ -519,16 +521,30 @@ def manage_saved():
     if not names:
         message("No saved Wi-Fi profiles."); return
     p = yad("--form", "--title=Saved Wi-Fi Networks", "--width=400",
+            "--always-print-result",
             "--field=Profile:CB", "!".join(names),
             "--button=Activate:2", "--button=Forget:3", "--button=Cancel:1")
     if p.returncode not in (2, 3): return
     name = p.stdout.strip().split("|")[0].strip()
+    if not name or name not in names:
+        message("'%s' is not a saved Wi-Fi profile - nothing changed." % name)
+        return
     if p.returncode == 2:
-        out, rc, _ = run(["sudo", "-n", "nmcli", "con", "up", name], timeout=45)
-        message("Activate '%s': %s\n%s" % (name, "OK" if rc == 0 else "FAILED", out[-400:]))
+        out, rc, err = run(["sudo", "-n", "nmcli", "con", "up", name], timeout=45)
+        message("Activate '%s': %s\n%s" % (
+            name, "OK" if rc == 0 else "FAILED",
+            out[-400:] if rc == 0 else (err or out or "nmcli failed")[-400:]))
     else:
-        out, rc, _ = run(["sudo", "-n", "nmcli", "con", "delete", name], timeout=20)
-        message("Forget '%s': %s" % (name, "OK" if rc == 0 else out[-300:]))
+        confirm = yad("--question", "--title=Forget Wi-Fi Profile", "--no-markup",
+                      "--width=440",
+                      "--text=Forget saved Wi-Fi profile '%s'?\n"
+                              "Its saved password will be removed." % name,
+                      "--button=Cancel:1", "--button=Forget:0")
+        if confirm.returncode != 0:
+            return
+        out, rc, err = run(["sudo", "-n", "nmcli", "con", "delete", name], timeout=20)
+        message("Forget '%s': %s" % (
+            name, "OK" if rc == 0 else (err or out or "nmcli failed")[-300:]))
 
 def disconnect_wlan0():
     out, rc, err = run(["sudo", "-n", "nmcli", "dev", "disconnect", WIFI_IFACE],
@@ -548,8 +564,7 @@ def radio_toggle():
     out, rc, err = run(["sudo", "-n", "nmcli", "radio", "wifi", target], timeout=20)
     now = radio_state() or "unknown"
     if rc == 0:
-        message("Wi-Fi radio: %s -> %s (now: %s)." % (
-            cur, "on" if target == "on" else "off", now))
+        message("Wi-Fi radio is now %s." % now)
     else:
         details = (err or out or "nmcli failed")[-400:]
         message("Wi-Fi radio toggle to %s FAILED (exit %d).\n%s" % (target, rc, details))
@@ -560,6 +575,7 @@ def pick_wifi_profile(title):
         message("No saved Wi-Fi profiles.")
         return None
     p = yad("--form", "--title=" + title, "--width=420",
+            "--always-print-result",
             "--field=Profile:CB", "!".join(names),
             "--button=Select:0", "--button=Cancel:1")
     if p.returncode != 0:
@@ -595,7 +611,7 @@ def set_priority():
     if not name:
         return
     cur = con_value(name, "connection.autoconnect-priority", sudo=True)
-    q = yad("--entry", "--title=Autoconnect Priority",
+    q = yad("--entry", "--title=Autoconnect Priority", "--no-markup",
             "--text=Autoconnect priority for Wi-Fi profile '%s'\n"
                     "(integer; higher = preferred, 0 = default):" % name,
             "--entry-label=Priority", "--entry-text=" + (cur if cur else "0"),
@@ -637,9 +653,10 @@ def main():
         except Exception as e:
             message("Could not write status file %s:\n%s" % (STATUS_FILE, e))
             return
+        height = max(300, min(640, 48 + 15 * len(text.splitlines())))
         p = yad("--text-info", "--title=Wi-Fi Manager (OpenStick)",
                 "--fontname=Monospace 9",
-                "--width=1100", "--height=560", "--buttons-layout=center",
+                "--width=1260", "--height=%d" % height, "--buttons-layout=center",
                 "--filename=" + STATUS_FILE,
                 "--button=Join Network:2", "--button=Saved Profiles:3",
                 "--button=Disconnect:4", "--button=Radio Toggle:5",

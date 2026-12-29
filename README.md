@@ -20,7 +20,7 @@
 
 Turn a stock **OpenStick** (Qualcomm MSM8916 / HMUF02 "UFI / HiMI" 4G LTE USB dongle) into a
 headless, browser-accessible Linux desktop running **Debian 13 (trixie)** with Openbox, VNC,
-noVNC, Wi-Fi/LTE managers, GPIO/LED tools, lightweight browsers, retro games, Doom, the
+noVNC, Wi-Fi/LTE/Bluetooth/GPS managers, GPIO/LED tools, lightweight browsers, retro games, Doom, the
 GTA 1997 DOS demo and AI chat clients — all on **317 MiB of usable RAM**.
 
 ---
@@ -110,10 +110,30 @@ Everything was tested on a real stick, and every guide records the failures alon
   manage saved profiles (activate/forget), disconnect, open the advanced editor.
 - **`home-wifi` profile + watchdog** — saved profile `[YOUR_HOME_SSID]` with autoconnect;
   `wifi-watchdog` reconnects only when the home AP is visible and `wlan0` is disconnected.
-- **LTE / SIM Manager** — yad + `mmcli`/`nmcli` GUI: model, IMEI, modem state, fail reason,
-  SIM status, APN editor, connect/disconnect, autoconnect toggle, SIM PIN unlock.
+- **LTE / SIM Manager** — yad + `mmcli`/`nmcli` GUI: model, IMEI, modem state, fail reason, SIM
+  status, signal values, APN editor + **Auto APN** (operator scan +
+  mobile-broadband-provider-info database with a Bangladesh MCC 470 fallback),
+  connect/disconnect, autoconnect toggle, allowed modes, SIM PIN unlock, generic USSD.
   *No SIM was inserted during testing, so end-to-end LTE data is untested; `gsm.auto-config=no`
   means the APN must be set manually.*
+- **Bluetooth Manager** — yad + `bluetoothctl`/BlueALSA GUI: controller info, paired devices,
+  discoverable/pairable timeouts, scan + Just Works pairing, connect/disconnect/remove,
+  per-device alias/trust/block settings, A2DP test tone. Headless pairing runs through
+  `bt-agent.py`; discoverability is off by default (180 s timeout when enabled from the GUI).
+- **GPS Manager** — yad + `mmcli` GUI for the Quectel EC25 GNSS receiver: modem/SIM status, GPS
+  state and enabled sources, fix details (latitude, longitude, altitude, speed, heading, time,
+  satellites) with OpenStreetMap and Google Maps links, Start GPS / Stop GPS. Works without a
+  SIM; assisted GPS (AGPS) needs mobile data.
+
+### 🧰 Utilities & Testing
+- **File Drop** — `filedrop.py` + `openstick-filedrop.service` (port 8088): token-protected
+  stdlib web app for moving music, video and text between the stick, computer and phone.
+- **Portrait mode** — `portrait-mode` (`scripts/portrait_mode.sh`) toggles the desktop between
+  1280x720 landscape and 720x1280 portrait on the TigerVNC display with `xrandr` (with a
+  mode-set fallback when rotation is rejected).
+- **Hardware simulator** — `simulator/` runs the yad managers under WSL2 against mock
+  `nmcli`/`mmcli`/`bluetoothctl`/`gpiod` CLIs with a flock-protected JSON state file and
+  `run-sim.sh`; see `simulator/README.md`.
 
 ### 🎮 Retro Console Gaming
 - **Atari 2600** — Stella 7.0 with 12 open-source homebrew ROMs.
@@ -182,7 +202,9 @@ Full commands and explanations live in the linked guides.
 4. **Get online** — join your Wi-Fi with the Wi-Fi Manager desktop app (profile
    `[YOUR_HOME_SSID]`). Optionally inspect/configure the LTE connection with LTE / SIM Manager
    and set your APN manually (LTE data is untested without a SIM).
-   See [docs/03-network-apps.md](docs/03-network-apps.md).
+   See [docs/03-network-apps.md](docs/03-network-apps.md). Bluetooth and GPS are covered in
+   [docs/08-bluetooth-manager.md](docs/08-bluetooth-manager.md) and
+   [docs/09-gps-manager.md](docs/09-gps-manager.md).
 5. **Deploy helper scripts, then make your own backup** — run `add_settings_wifi_games.sh` and
    `modernize.sh` from the stick, install the managers and `cpu-mode`
    (see [scripts/README.md](scripts/README.md)), add ROMs, then take a kernel-level backup and
@@ -204,6 +226,9 @@ Full commands and explanations live in the linked guides.
 | [docs/04-gpio-and-cpu.md](docs/04-gpio-and-cpu.md) | GPIO chips and safe line ownership, GPIO Manager, CPU OPP limits, `cpu-mode`, temperatures, future work |
 | [docs/05-backup-and-recovery.md](docs/05-backup-and-recovery.md) | Full kernel-level backup, artifact collection, sha256, restore commands and EDL offline dump |
 | [docs/06-lessons-and-gotchas.md](docs/06-lessons-and-gotchas.md) | Hard-won lessons: HID gadget, EDL sector errors, PowerShell `y`, BOM/CRLF, XAUTHORITY, apt proxy, icons, NTP |
+| [docs/07-bluetooth-lotus-stories-router.md](docs/07-bluetooth-lotus-stories-router.md) | Bluetooth module + BlueZ/BlueALSA bring-up, Wi-Fi watchdog race fix, offline TinyStories AI, Lotus DOSBox demo, router web admin |
+| [docs/08-bluetooth-manager.md](docs/08-bluetooth-manager.md) | Bluetooth Manager GUI, headless Just Works pairing agent and boot persistence, audio notes |
+| [docs/09-gps-manager.md](docs/09-gps-manager.md) | GPS Manager GUI for the Quectel EC25 GNSS receiver: status, map links, Start/Stop GPS, no-SIM behaviour |
 
 Additional references: [scripts/README.md](scripts/README.md) (what each helper script does and
 where it is installed) and [backup-artifacts/README.md](backup-artifacts/README.md) (what
@@ -299,8 +324,12 @@ openstick-headless-desktop/
 │   ├── 04-gpio-and-cpu.md
 │   ├── 05-backup-and-recovery.md
 │   ├── 06-lessons-and-gotchas.md
+│   ├── 07-bluetooth-lotus-stories-router.md
+│   ├── 08-bluetooth-manager.md
+│   ├── 09-gps-manager.md
 │   └── images/              # screenshots captured from the real device
 ├── scripts/                 # helper scripts used on the stick (+ README.md)
+├── simulator/               # WSL2 hardware simulator for the yad managers (+ README.md)
 └── backup-artifacts/        # local-only extracted backup artifacts (+ README.md)
 ```
 

@@ -44,8 +44,26 @@ def yad(args, timeout=180):
 
 def message(msg, title="Bluetooth Manager", kind="info"):
     icon = "--image=dialog-error" if kind == "error" else "--image=dialog-information"
-    run(["yad", "--info", "--title=" + title, "--width=480", icon,
+    run(["yad", "--info", "--no-markup", "--title=" + title, "--width=480", icon,
          "--text=" + msg, "--button=OK:0"], timeout=300)
+
+def timeout_seconds(raw):
+    s = str(raw or "")
+    m = re.search(r"\((\d+)\)", s)
+    if m:
+        return int(m.group(1))
+    m = re.fullmatch(r"\s*(\d+)\s*", s)
+    if m:
+        return int(m.group(1))
+    return None
+
+def _fmt_timeout(raw):
+    n = timeout_seconds(raw)
+    if n is None:
+        return (str(raw).strip() if raw is not None else "") or "n/a"
+    if n == 0:
+        return "always"
+    return "%d s" % n
 
 def parse_info(text):
     d = {}
@@ -146,10 +164,12 @@ def status_text():
         hci, hrc = run(["hciconfig", "hci0"], timeout=8)
         conn_state = "yes" if hrc == 0 and "UP RUNNING" in hci else "no"
         lines.append("Connectable:      %s" % conn_state)
-        lines.append("Discoverable:     %s (timeout %s)" % (
-            d.get("Discoverable", "n/a"), d.get("DiscoverableTimeout", "n/a")))
-        lines.append("Pairable:         %s (timeout %s)" % (
-            d.get("Pairable", "n/a"), d.get("PairableTimeout", "0 (default)")))
+        lines.append("Discoverable:     %s (timeout: %s)" % (
+            d.get("Discoverable", "n/a"),
+            _fmt_timeout(d.get("DiscoverableTimeout", ""))))
+        lines.append("Pairable:         %s (timeout: %s)" % (
+            d.get("Pairable", "n/a"),
+            _fmt_timeout(d.get("PairableTimeout", ""))))
         lines.append("Modalias:         %s" % d.get("Modalias", "n/a"))
         roles = [l.split(":", 1)[1].strip() for l in show.splitlines() if l.strip().startswith("Roles:")]
         if roles:
@@ -158,8 +178,8 @@ def status_text():
     ver_line = ver.strip().splitlines()[-1].strip() if vrc == 0 and ver.strip() else "n/a"
     lines.append("BlueZ:            %s" % ver_line)
     lines.append("")
-    lines.append("=== PAIRED DEVICES (%d) ===" % len(paired_devices()))
     paired = paired_devices()
+    lines.append("=== PAIRED DEVICES (%d) ===" % len(paired))
     if not paired:
         lines.append("  (none - use 'Scan/Pair' to add a device)")
     for mac, name in paired:
@@ -186,8 +206,10 @@ def status_text():
         else:
             pl = [l.strip() for l in pcm.splitlines() if l.strip()]
             if pl:
-                for l in pl[:40]:
+                for l in pl[:6]:
                     lines.append("  " + l)
+                if len(pl) > 6:
+                    lines.append("  ... (+%d more)" % (len(pl) - 6))
             else:
                 lines.append("  (no PCMs - connect a paired A2DP device)")
     lines.append("aplay:            %s" % ("installed" if shutil.which("aplay") else "not installed"))
@@ -244,13 +266,18 @@ def do_power(on):
             title="Power " + ("On" if on else "Off"), kind="info" if ok else "error")
 
 def do_discoverable():
+    show, _ = run(["bluetoothctl", "show"], timeout=10)
+    d = parse_info(show)
+    disc = timeout_seconds(d.get("DiscoverableTimeout", ""))
+    pair = timeout_seconds(d.get("PairableTimeout", ""))
     out, rc, _ = yad(["--form", "--title=Pair / Discoverable", "--width=460",
                       # yad 0.40 has no inline default-value syntax; defaults
                       # are passed as positional args in field order.
-                      "--field=Discoverable timeout (0=always)",
-                      "--field=Pairable timeout (0=always)",
+                      "--field=Discoverable timeout, seconds (0=always)",
+                      "--field=Pairable timeout, seconds (0=always)",
                       "--button=Apply:0", "--button=Cancel:1",
-                      "0", "0"])
+                      str(180 if disc is None else disc),
+                      str(0 if pair is None else pair)])
     if rc != 0:
         return
     fields = [f.strip() for f in out.split("|")]
@@ -344,6 +371,13 @@ def do_remove():
     if not chosen:
         return
     mac, label = chosen
+    _, crc, _ = yad(["--question", "--title=Remove Bluetooth Device", "--no-markup",
+                     "--width=440",
+                     "--text=Remove paired device %s (%s)?\n"
+                             "It will need to be paired again." % (label, mac),
+                     "--button=Cancel:1", "--button=Remove:0"])
+    if crc != 0:
+        return
     out, rc = run(["bluetoothctl", "remove", mac], timeout=15)
     ok = rc == 0 and "Failed" not in out
     message("Remove %s\n%s: %s\n%s" % (label, mac, "OK" if ok else "FAILED (exit %d)" % rc,
@@ -363,7 +397,7 @@ def do_device_settings():
     # CB list preselects it). The previous inline "::value" / inline "CB(...)"
     # syntax is not supported by this yad: it mis-parsed the Alias field and
     # left Blocked with no choices.
-    out, rc, _ = yad(["--form", "--title=Device Settings", "--width=480",
+    out, rc, _ = yad(["--form", "--title=Device Settings", "--no-markup", "--width=480",
                       "--text=" + label + "\n" + mac,
                       "--field=Alias",
                       "--field=Trusted:CB",
@@ -453,14 +487,16 @@ def do_test_tone():
 
 def main():
     while True:
+        text = status_text()
+        height = max(300, min(640, 48 + 15 * len(text.splitlines())))
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
-            f.write(status_text())
+            f.write(text)
             path = f.name
         try:
             try:
                 p = subprocess.run([
                     "yad", "--text-info", "--title=Bluetooth Manager",
-                    "--fontname=Monospace 9", "--width=1260", "--height=460",
+                    "--fontname=Monospace 9", "--width=1260", "--height=%d" % height,
                     "--filename=" + path, "--buttons-layout=center",
                     "--button=Power On:2", "--button=Power Off:3",
                     "--button=Discover:4", "--button=Scan/Pair:5",

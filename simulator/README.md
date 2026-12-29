@@ -1,14 +1,16 @@
 # OpenStick Hardware Simulator
 
 A mock hardware layer for the OpenStick yad GUI scripts (`scripts/wifi_manager.py`,
-`scripts/lte-manager.py`, `scripts/bt_manager.py`, `scripts/gpio_manager.py`).
+`scripts/lte-manager.py`, `scripts/bt_manager.py`, `scripts/gpio_manager.py`,
+`scripts/gps_manager.py`).
 It lets you run and test those scripts under WSL2 (Debian 13, WSLg) without
 the real OpenStick device. Mocks are plain Python shims in `simulator/bin/`
 that are placed first in `PATH`; they read and mutate `simulator/state.json`.
 
-The mock output formats are matched to the parsers in the four scripts (nmcli
-`-t`/`-g` fields, mmcli `| key: value` fields, bluetoothctl `info`/`show`
-lines, gpiod v2 calls) rather than being exact copies of the real tools.
+The mock output formats are matched to the parsers in the five scripts (nmcli
+`-t`/`-g` fields, mmcli `| key: value` and location fields, bluetoothctl
+`info`/`show` lines, gpiod v2 calls) rather than being exact copies of the real
+tools.
 
 ## Prerequisites
 
@@ -31,6 +33,7 @@ From `simulator/`:
 ./run-sim.sh wifi             # Wi-Fi manager
 ./run-sim.sh bt               # Bluetooth manager
 ./run-sim.sh gpio             # GPIO manager
+./run-sim.sh gps              # GPS manager
 ./run-sim.sh --reset          # restore state.json and exit
 ```
 
@@ -56,7 +59,8 @@ script from `scripts/`.
 ## State
 
 - `state.default.json` - seed state (Wi-Fi connected to TestNet, LTE registered
-  on Grameenphone with a SIM present, two paired Bluetooth devices, GPIO lines).
+  on Grameenphone with a SIM present, two paired Bluetooth devices, GPIO lines,
+  GPS disabled with a sample fix in the `gps` section).
 - `state.json` - live state. Created on first use; every mock command that
   changes something rewrites it atomically (temp file + `os.replace`) under an
   exclusive `fcntl.flock` on `simulator/.state.lock`. **`state.json` is
@@ -65,7 +69,13 @@ script from `scripts/`.
   it aside to `state.json.corrupt-<timestamp>-<pid>`, warns on stderr, and
   reseeds from the default source.
 - `state.nosim.json` - the LTE modem with no SIM (`mmcli --sim=0` fails with
-  `error: couldn't find SIM`, modem state `failed` / `sim-missing`).
+  `error: couldn't find SIM`, modem state `failed` / `sim-missing`); its `gps`
+  section is the same disabled configuration with a sample fix.
+
+Both seed files include a `gps` section (`enabled: false`, `capabilities`, and
+a sample `fix` with latitude/longitude/altitude/speed/heading/time/satellites).
+Running `Start GPS` in the manager (or `mmcli --location-enable-gps`) flips
+`gps.enabled` in `state.json`; the status then renders the parsed fix.
 
 Reset to defaults:
 
@@ -100,7 +110,7 @@ set (only a missing `state.json` or `--reset` reads the seed). A missing
 | Command | Behaviour |
 | --- | --- |
 | `nmcli` | `dev wifi list`, `dev status`, `dev show`, `dev disconnect`, `con show [--active]`, `con add/modify/edit/up/down/delete`, `radio wifi [on|off]`; saved profiles and active connection live in `state.json` |
-| `mmcli` | `-m 0` modem dump, `--sim=0` SIM dump, `--signal-get`, `--3gpp-scan` (~1 s, 5 BD operators + AT&T), `--pin=`, `--set-allowed-modes=`, `--command=AT+CUSD=1,...` |
+| `mmcli` | `-m 0` modem dump (includes the `Location` `capabilities:` / `enabled:` block from state), `--sim=0` SIM dump, `--signal-get`, `--3gpp-scan` (~1 s, 5 BD operators + AT&T), `--pin=`, `--set-allowed-modes=`, `--command=AT+CUSD=1,...`, `--location-get` (fails with `error: couldn't get location info: Location unavailable` until GPS is enabled), `--location-enable-gps` / `--location-disable-gps` (source-specific variants `--location-enable-gps-raw`, `--location-enable-gps-nmea`, `--location-disable-gps-raw`, `--location-disable-gps-nmea`, etc. are accepted and toggle `gps.enabled`) |
 | `iw` | `reg get` (country BD), `dev wlan0 link` |
 | `bluetoothctl` | `show`, `devices [Paired|Trusted|Connected]`, `info`, `--version`, `power`, `discoverable`, `discoverable-timeout`, `pairable`, `pairable-timeout`, `scan on` (`--timeout=N` accepted), `pair`, `trust`/`untrust`, `connect`/`disconnect`, `remove`, `set-alias`, `block`/`unblock` |
 | `systemctl` | `is-active <unit>` for the five Bluetooth-related units (all `active` by default) |

@@ -11,6 +11,7 @@ They are provided as reference/templates — review paths and credentials before
 | `gpio_manager.py` | `/usr/local/lib/gpio_manager.py` + sudo wrapper `/usr/local/bin/gpio-manager` | libgpiod v2 + yad GUI: inspects gpiochip0/1/2, protects kernel-owned lines, reads inputs and drives free outputs. |
 | `bt_manager.py` | `/usr/local/lib/bt_manager.py` + wrapper `/usr/local/bin/bluetooth-manager` | yad + bluetoothctl/BlueALSA GUI (Bluetooth only): controller, paired devices, BlueALSA PCMs and unit states; power, pair/discover, scan/pair, connect/disconnect/remove, per-device settings, A2DP test tone. |
 | `bt-agent.py` | `/usr/local/lib/bt-agent.py` + `openstick-bt-agent.service` | Keeps a root `NoInputNoOutput` BlueZ agent alive for headless Just Works pairing across reboots. |
+| `gps_manager.py` | `/usr/local/lib/gps_manager.py` + wrapper `/usr/local/bin/gps-manager` | yad + mmcli GUI (modem/GPS only): modem + GPS status, fix coordinates/altitude/speed/heading/time/satellites, map links; Start GPS / Stop GPS (with source-specific flag fallback), Refresh, Close; no-SIM safe. |
 | `filedrop.py` | `/usr/local/lib/filedrop.py` + `openstick-filedrop.service` (port 8088) | Lightweight stdlib web app to move music/video/text between stick, computer, and phone (upload/download + quick text notes). Token-protected via `/etc/openstick-filedrop.env`. |
 | `cpu_mode.sh` | `/usr/local/bin/cpu-mode` | Toggles `performance` (998.4 MHz max stock OPP) vs `balanced` (`schedutil`). Also installed as `cpu-perf.service`. |
 | `modernize.sh` | Run from `/tmp` | Modern desktop theme: wallpaper, GTK/Breeze icons, custom Openbox theme, tint2 panel, tidy icon grid. Expects `/tmp/gpio_manager.py` and `/tmp/wallpaper_modern.png` staged first. |
@@ -25,4 +26,4 @@ scp scripts/<file> user@192.168.5.1:/tmp/
 ssh user@192.168.5.1 "sudo bash /tmp/add_settings_wifi_games.sh"
 ```
 
-See `docs/02-memory-and-desktop.md`, `docs/03-network-apps.md`, `docs/04-gpio-and-cpu.md`, `docs/07-bluetooth-lotus-stories-router.md`, and `docs/08-bluetooth-manager.md` for full install and service setup instructions.
+See `docs/02-memory-and-desktop.md`, `docs/03-network-apps.md`, `docs/04-gpio-and-cpu.md`, `docs/07-bluetooth-lotus-stories-router.md`, `docs/08-bluetooth-manager.md`, and `docs/09-gps-manager.md` for full install and service setup instructions.

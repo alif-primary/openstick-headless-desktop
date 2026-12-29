@@ -65,8 +65,11 @@ Status shown: controller alias/address/class/power/connectable/discoverable
 | `Tone` | generate a 2 s / 440 Hz WAV and play to a paired A2DP sink via `sudo aplay -D bluealsa:DEV=<MAC>,PROFILE=a2dp` |
 | `Refresh` / `Close` | redraw / exit |
 
-Yad caveat: `--font` opens a font-selection dialog; use `--fontname=Monospace 9`.
-Avoid `&` in `--button=` labels (GTK treats it as a mnemonic and can render blank).
+Yad 0.40 caveats: `--font` opens a font-selection dialog; use
+`--fontname=Monospace 9`. Avoid `&` in `--button=` labels (GTK treats it as a
+mnemonic and can render blank). Dynamic dialog text needs `--no-markup`
+(paired device names can contain `&` or `<`). `--form` prints field values
+only for exit codes 0 and 2 unless `--always-print-result` is passed.
 
 ## 3. Audio notes
 
@@ -110,3 +113,5 @@ sudo rm -f /etc/systemd/system/openstick-bt-agent.service /etc/systemd/system/op
 sudo cp /etc/bluetooth/main.conf.bak-openstick /etc/bluetooth/main.conf
 sudo systemctl daemon-reload
 ```
+
+Next: [docs/09-gps-manager.md](09-gps-manager.md).

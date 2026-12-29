@@ -42,7 +42,7 @@ def nmget(prop, con="lte"):
     return out.strip() if rc == 0 else "n/a"
 
 def sudo_nm(*args):
-    return run(["sudo", "nmcli", *args], timeout=20)
+    return run(["sudo", "-n", "nmcli", *args], timeout=20)
 
 def _norm_code(mcc, mnc):
     try:
@@ -203,6 +203,30 @@ def scan_networks(timeout=30):
                      "name": name or "unknown", "status": status or "available"})
     return nets, rc, out.strip()
 
+def _fallback(value, fallback):
+    v = (value or "").strip()
+    return fallback if v in ("", "n/a", "--") else v
+
+def _signal_pairs(sig):
+    pairs = []
+    for line in sig.splitlines():
+        if "|" not in line:
+            continue
+        body = line.split("|", 1)[1].strip()
+        if ":" not in body:
+            continue
+        key, val = body.split(":", 1)
+        key = key.strip().lower()
+        val = val.strip()
+        if not key or key == "refresh rate" or not val:
+            continue
+        if key in ("rssi", "rsrq", "rsrp", "sinr"):
+            label = key.upper()
+        else:
+            label = key.replace("_", " ").title()
+        pairs.append("%s: %s" % (label, val))
+    return pairs
+
 def status_text():
     modem, modem_rc = run(["mmcli", "-m", "0"], stderr=True)
     sim, sim_rc = run(["mmcli", "-m", "0", "--sim=0"], stderr=True)
@@ -210,8 +234,11 @@ def status_text():
     lines = []
     lines.append("=== MODEM (ModemManager) ===")
     if modem_rc != 0:
-        detail = modem.strip()[-300:] or "(no output)"
-        lines.append("Modem not available (mmcli exit %d): %s" % (modem_rc, detail))
+        detail = " | ".join(l.strip() for l in modem.strip().splitlines()
+                            if l.strip())[-300:]
+        lines.append("Modem not available (mmcli exit %d): %s"
+                     % (modem_rc, detail or "(no output)"))
+        return "\n".join(lines) + "\n"
     lines.append("Manufacturer:         %s" % field(modem, "manufacturer"))
     lines.append("Model:                %s" % field(modem, "model"))
     lines.append("Firmware revision:    %s" % field(modem, "firmware revision"))
@@ -235,14 +262,17 @@ def status_text():
         lines.append("Operator name:  %s" % field(sim, "operator name"))
         lines.append("SIM state:      %s" % field(sim, "sim state"))
         lines.append("PIN state:      %s" % field(sim, "pin state"))
-        lines.append("EID:            %s" % field(sim, "eid"))
+        eid = field(sim, "eid")
+        if eid not in ("", "n/a", "--"):
+            lines.append("EID:            %s" % eid)
     else:
         lines.append("No SIM detected / SIM not ready")
     lines.append("")
     lines.append("=== SIGNAL (mmcli -m 0 --signal-get) ===")
-    sig_lines = [l.strip() for l in sig.splitlines() if "|" in l]
-    if sig_lines:
-        lines.extend(sig_lines)
+    pairs = _signal_pairs(sig)
+    if pairs:
+        for i in range(0, len(pairs), 4):
+            lines.append("   |   ".join(pairs[i:i + 4]))
     else:
         lines.append("Signal data not available")
     lines.append("")
@@ -250,17 +280,17 @@ def status_text():
     lines.append("Connection:   %s" % nmget("connection.id"))
     lines.append("UUID:         %s" % nmget("connection.uuid"))
     lines.append("State:        %s" % nmget("general.state"))
-    lines.append("Device:       %s" % nmget("general.device"))
+    lines.append("Device:       %s" % _fallback(nmget("general.device"), "(not active)"))
     lines.append("APN:          %s" % nmget("gsm.apn"))
-    lines.append("Username:     %s" % nmget("gsm.username"))
+    lines.append("Username:     %s" % _fallback(nmget("gsm.username"), "(none)"))
     lines.append("Auth:         %s" % nmget("gsm.auth"))
     lines.append("IP type:      %s" % nmget("gsm.ip-type"))
     lines.append("Autoconnect:  %s" % nmget("connection.autoconnect"))
     return "\n".join(lines) + "\n"
 
 def message(msg, title="LTE / SIM Manager", kind="info"):
-    run(["yad", "--" + kind, "--title=" + title, "--width=420", "--text=" + msg,
-         "--button=OK:0"], timeout=120)
+    run(["yad", "--" + kind, "--no-markup", "--title=" + title, "--width=420",
+         "--text=" + msg, "--button=OK:0"], timeout=120)
 
 def ussd_precheck():
     modem, rc = run(["mmcli", "-m", "0"], stderr=True)
@@ -310,7 +340,7 @@ def auto_apn():
                   "Bangladesh (MCC 470) fallback APNs are available below."]
     header = "\n".join(lines)
     out, frc = run([
-        "yad", "--form", "--title=Auto APN",
+        "yad", "--form", "--title=Auto APN", "--no-markup",
         "--text=" + header + "\n\nOptions:",
         "--field=Show all available networks:CHK",
         "--field=Connect after apply:CHK",
@@ -381,14 +411,34 @@ def auto_apn():
     if not candidates:
         message("No candidate APN available.", title="Auto APN", kind="error")
         return
-    cand_lines = ["Candidate APNs:"] + ["  " + c["label"] for c in candidates]
-    form_text = "\n\n".join([header, "\n".join(scan_text), "\n".join(bd_lines),
-                             "\n".join(cand_lines)])
+    # Step-2 text is compact so the dialog fits 1280x720 with title bar + panel.
+    compact_header = [
+        "SIM detected: %s | MCC/MNC: %s | Operator: %s | Current LTE APN: %s" % (
+            "yes" if info["sim_ok"] else "no", code_str,
+            info["operator"] or "n/a", cur_apn or "(none)"),
+        "IMSI: %s" % (info["imsi"] or "n/a"),
+    ]
+    if not info["sim_ok"]:
+        compact_header.append(
+            "Operator detection requires a SIM and network registration.")
+    bd_summary = "BD fallback APNs (MCC 470): " + " | ".join(
+        "%s/%s %s %s" % (bcode[:3], bcode[3:], bname, bapn)
+        for bcode, bname, bapn in BD_APN_FALLBACK)
+    cand_summary = "Candidate APNs available: %d (choose from the dropdown below)." % len(candidates)
+    # Keep the dialog within 720 px: show at most 8 network lines (scan_text[0]
+    # is the section title); the dropdown still lists candidates for every net.
+    shown_scan = list(scan_text)
+    if len(shown_scan) > 9:
+        extra = len(shown_scan) - 9
+        shown_scan = shown_scan[:9] + [
+            "... (+%d more networks; all are still listed in the dropdown below.)" % extra]
+    form_text = "\n\n".join(["\n".join(compact_header), "\n".join(shown_scan),
+                             bd_summary, cand_summary])
     labels = "!".join(c["label"] for c in candidates)
     # yad 0.40: combo choices must be passed as a positional arg (the inline
     # "CB(...)" syntax is not a valid type token and renders as a text entry).
     out, frc = run([
-        "yad", "--form", "--title=Auto APN - Select APN",
+        "yad", "--form", "--title=Auto APN - Select APN", "--no-markup",
         "--text=" + form_text,
         "--field=Candidate APN:CB",
         "--field=Manual APN",
@@ -441,13 +491,15 @@ def auto_apn():
 
 def main():
     while True:
+        text = status_text()
+        height = max(300, min(640, 48 + 15 * len(text.splitlines())))
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
-            f.write(status_text())
+            f.write(text)
             path = f.name
         try:
             p = subprocess.run([
                 "yad", "--text-info", "--title=LTE / SIM Manager",
-                "--fontname=Monospace 10", "--width=1260", "--height=440",
+                "--fontname=Monospace 9", "--width=1260", "--height=%d" % height,
                 "--filename=" + path, "--buttons-layout=center",
                 "--button=Connect:2", "--button=Disconnect:3",
                 "--button=Set APN:4", "--button=Auto APN:10",
@@ -484,7 +536,7 @@ def main():
             for item in ("none", "pap", "chap"):
                 auth_items.append(("^" if item == cur_auth else "") + item)
             out, frc = run([
-                "yad", "--form", "--title=Set APN (LTE profile)",
+                "yad", "--form", "--title=Set APN (LTE profile)", "--no-markup",
                 "--text=Current APN: %s\nCurrent username: %s\nCurrent auth: %s\n"
                 % (cur_apn or "(none)", cur_user or "(none)", cur_auth),
                 "--field=APN", "--field=Username",
@@ -517,16 +569,16 @@ def main():
             out, code = sudo_nm("con", "modify", "lte", "connection.autoconnect", new)
             message("LTE autoconnect -> %s (exit %d)" % (new, code))
         elif rc == 6:
-            out, frc = run(["yad", "--entry", "--title=SIM PIN",
+            out, frc = run(["yad", "--entry", "--title=SIM PIN", "--no-markup",
                             "--text=Enter SIM PIN (blank to clear):",
-                            "--entry-label=PIN", "--hide-input",
+                            "--entry-label=PIN", "--hide-text",
                             "--button=Unlock:0", "--button=Cancel:1"], timeout=None)
             if frc == 0:
                 pin = out.strip()
                 if pin:
-                    res, code = run(["sudo", "mmcli", "-m", "0", "--sim=0", "--pin=" + pin], timeout=20)
+                    res, code = run(["sudo", "-n", "mmcli", "-m", "0", "--sim=0", "--pin=" + pin], timeout=20)
                 else:
-                    res, code = run(["sudo", "mmcli", "-m", "0", "--sim=0", "--pin=0"], timeout=20)
+                    res, code = run(["sudo", "-n", "mmcli", "-m", "0", "--sim=0", "--pin=0"], timeout=20)
                 message("SIM PIN result (exit %d):\n%s" % (code, res[-600:]))
         elif rc == 9:
             modem, _ = run(["mmcli", "-m", "0"])
@@ -539,9 +591,9 @@ def main():
                 ("^" + m) if cur_set and {p for p in m.split(",")} == cur_set else m
                 for m in mode_items)
             out, frc = run([
-                "yad", "--form", "--title=Allowed Mode",
+                "yad", "--form", "--title=Allowed Mode", "--no-markup",
                 "--text=Current allowed modes: %s\nSelect allowed LTE/modem modes:"
-                % cur_allowed,
+                % cur_allowed.replace("|", ", "),
                 "--field=Allowed mode:CB",
                 "--separator=|", "--width=420",
                 "--button=Apply:0", "--button=Cancel:1",
@@ -551,7 +603,7 @@ def main():
                 sel = out.rstrip("\r\n").split("|")[0].strip()
                 mode_map = {"4g": "4g", "3g": "3g", "3g,4g": "3g|4g"}
                 if sel in mode_map:
-                    res, code = run(["sudo", "mmcli", "-m", "0",
+                    res, code = run(["sudo", "-n", "mmcli", "-m", "0",
                                      "--set-allowed-modes=" + mode_map[sel]],
                                     timeout=20, stderr=True)
                     message("Allowed modes -> %s (mmcli exit %d):\n%s"
@@ -563,7 +615,7 @@ def main():
             auto_apn()
         elif rc == 8:
             try:
-                p = subprocess.run(["yad", "--entry", "--title=Send USSD",
+                p = subprocess.run(["yad", "--entry", "--title=Send USSD", "--no-markup",
                                     "--text=Enter USSD code (e.g. *100#):",
                                     "--entry-label=USSD",
                                     "--button=Send:0", "--button=Cancel:1"],
@@ -583,7 +635,7 @@ def main():
             if not ok:
                 message(why, title="USSD unavailable")
                 continue
-            out, code_rc = run(["sudo", "mmcli", "-m", "0",
+            out, code_rc = run(["sudo", "-n", "mmcli", "-m", "0",
                                 '--command=AT+CUSD=1,"' + code + '"'],
                                timeout=20, stderr=True)
             out = out.strip()

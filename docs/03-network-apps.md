@@ -159,8 +159,13 @@ Buttons:
 | Advanced Editor | launch `nm-connection-editor` |
 | Close | exit |
 
-> Yad caveat: use `--fontname=Monospace 9`, not `--font` (which opens a font
-> picker dialog). Avoid `&` in `--button=` labels.
+> Yad 0.40 caveats: use `--fontname=Monospace 9`, not `--font` (which opens a
+> font picker dialog). Avoid `&` in `--button=` labels. Hidden password/PIN
+> entries need `--hide-text` (`--hide-input` is silently ignored). Dynamic
+> dialog text needs `--no-markup` or Pango markup parsing blanks labels that
+> contain `&` or `<`. `--form` prints field values only for exit codes 0 and
+> 2 unless `--always-print-result` is passed. Main status windows auto-size
+> their height (Monospace 9, capped at 640 px) to fit 1280x720.
 
 | Wi-Fi Manager (full status) | Join Wi-Fi Network dialog |
 |---|---|
@@ -184,7 +189,9 @@ What it shows:
   operator name/code, registration state (`mmcli -m 0`).
 - **SIM**: SIM identifier, IMSI, ICCID, operator, SIM state, PIN state, EID
   (`mmcli -m 0 --sim=0`, or "No SIM detected / SIM not ready").
-- **Signal**: full `mmcli -m 0 --signal-get` (RSSI, RSRQ, RSRP, SINR).
+- **Signal**: signal values from `mmcli -m 0 --signal-get` (RSSI, RSRQ, RSRP,
+  SINR) shown compactly on one line; `Signal data not available` when none are
+  reported.
 - **NetworkManager profile `lte`**: connection, UUID, state, device, APN,
   username, auth, IP type, autoconnect. No other profiles are touched.
 

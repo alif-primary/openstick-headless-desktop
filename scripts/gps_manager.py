@@ -49,7 +49,7 @@ def yad(args, timeout=180):
 
 def show(msg, title="GPS Manager", kind="info"):
     kind = "error" if kind == "error" else "info"
-    yad(["--" + kind, "--title=" + title, "--width=480",
+    yad(["--" + kind, "--no-markup", "--title=" + title, "--width=480",
          "--text=" + msg, "--button=OK:0"], timeout=300)
 
 def field(text, key):
@@ -207,17 +207,16 @@ def status_text():
             lines.append("  This modem does not report a gps/agps location source.")
         elif not gps_enabled:
             lines.append("  Use 'Start GPS' to enable the GPS receiver.")
-            if loc_rc != 0:
-                lines.append("  Location query (mmcli --location-get exit %d): %s"
-                             % (loc_rc, oneline(loc)))
         else:
             if fix:
                 lines.extend(format_fix(fix))
             elif unknown:
                 lines.append("  GPS enabled, but the location block format was not recognized.")
                 lines.append("  Raw Location block (mmcli -m 0 --location-get):")
-                for u in unknown[:40]:
+                for u in unknown[:16]:
                     lines.append("    " + u)
+                if len(unknown) > 16:
+                    lines.append("    ... (+%d more lines)" % (len(unknown) - 16))
             else:
                 lines.append("  Searching for satellites (no fix yet)...")
                 lines.append("  Cold start can take a few minutes outdoors with a clear sky view.")
@@ -253,7 +252,7 @@ def set_gps(enable):
              % (field(modem, "capabilities") or "(none)"), title=title, kind="error")
         return
     flag = "--location-enable-gps" if enable else "--location-disable-gps"
-    out, rc = run(["sudo", "mmcli", "-m", "0", flag], timeout=20, stderr=True)
+    out, rc = run(["sudo", "-n", "mmcli", "-m", "0", flag], timeout=20, stderr=True)
     note = ""
     if rc != 0 and re.search(r"unknown option|invalid option|unrecognized|usage:", out, re.I):
         # Some ModemManager versions only know the per-source flags.
@@ -262,7 +261,7 @@ def set_gps(enable):
         res = []
         rc = 0
         for alt in alts:
-            o, r = run(["sudo", "mmcli", "-m", "0", alt], timeout=20, stderr=True)
+            o, r = run(["sudo", "-n", "mmcli", "-m", "0", alt], timeout=20, stderr=True)
             res.append("%s exit %d: %s" % (alt, r, oneline(o)))
             rc = rc or r
         out = "\n".join(res)
@@ -274,13 +273,15 @@ def set_gps(enable):
 
 def main():
     while True:
+        text = status_text()
+        height = max(260, min(640, 48 + 15 * len(text.splitlines())))
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
-            f.write(status_text())
+            f.write(text)
             path = f.name
         try:
             p = subprocess.run([
                 "yad", "--text-info", "--title=GPS Manager",
-                "--fontname=Monospace 10", "--width=1260", "--height=440",
+                "--fontname=Monospace 9", "--width=1260", "--height=%d" % height,
                 "--filename=" + path, "--buttons-layout=center",
                 "--button=Start GPS:2", "--button=Stop GPS:3",
                 "--button=Refresh:4", "--button=Close:0",
